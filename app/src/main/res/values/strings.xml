@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default locale: English -->
+
+    <string name="app_name">MusicVault</string>
+    <string name="main_title">MusicVault</string>
+    <string name="main_subtitle">Plugin app of the MusicVault protocol (v1): it receives requests from the host app and runs them with yt-dlp.</string>
+
+    <string name="status_header">Status</string>
+    <string name="button_check">Check runtime</string>
+    <string name="button_storage">Grant all-files access</string>
+    <string name="log_header">Events</string>
+    <string name="log_empty">No events yet.</string>
+    <string name="protocol_header">Protocol</string>
+    <string name="protocol_text">The host app starts the work with a foreground service on the action "com.musicvault.action.ENQUEUE" and receives the results via broadcast. The configuration (Audio/Video format) lives in this app. The full specification is in the PROTOCOL.md file of the project.</string>
+
+    <!-- Local format setting -->
+    <string name="format_header">Format</string>
+    <string name="format_audio">Audio</string>
+    <string name="format_video">Video</string>
+
+    <!-- Status screen -->
+    <string name="status_python">Python runtime: %1$s</string>
+    <string name="status_ytdlp">yt-dlp: %1$s</string>
+    <string name="status_format">Format: %1$s</string>
+    <string name="status_abis">Supported architectures: %1$s</string>
+    <string name="status_all_files">All-files access: %1$s</string>
+    <string name="status_granted">GRANTED</string>
+    <string name="status_missing">MISSING</string>
+    <string name="status_engine">Engine: %1$s</string>
+    <string name="status_not_installed">not installed</string>
+    <string name="status_handoff_hint_1">Without \'All files\' the plugin works in handoff mode</string>
+    <string name="status_handoff_hint_2">(the file is handed to the host app via FileProvider).</string>
+    <string name="toast_no_permissions_screen">Permissions screen not available</string>
+
+    <!-- Local events (log) -->
+    <string name="local_event_started">App started (MusicVault protocol v%1$d)</string>
+    <string name="local_event_format">Format set: %1$s</string>
+    <string name="local_event_queued">Queued: %1$s</string>
+    <string name="local_event_cancelled">Cancelled: %1$s</string>
+    <string name="local_event_failed">Failed: %1$s</string>
+    <string name="local_event_completed">Completed: %1$s</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">MusicVault</string>
+    <string name="notification_title">MusicVault</string>
+    <string name="notification_text_prefix">Working: </string>
+</resources>

@@ -1,0 +1,28 @@
+# MusicVault
+
+Android app plugin for the MusicVault protocol (v1): it receives information to save in the vault from the host app and executes it using yt-dlp (Python runtime via Chaquopy), using the `MusicVault.py` script.
+
+Why this app exists: the host app does not embed the Python/yt-dlp runtime (lighter APK, all ABIs supported, engine updatable independently from the player). Communication happens via the protocol described in `PROTOCOL.md`.
+
+## How it works
+
+```text
+Host app (MusicVault activation flag)
+|  explicit startForegroundService on ACTION_ENQUEUE
+v
+VaultService (this app, "dataSync" foreground)
+|  serial queue, request validation
+v
+PythonEngine -> Chaquopy -> MusicVault.py -> yt-dlp
+|  format: local setting of this app (Audio/Video)
+|  audio: bestaudio/best   video: best[ext=mp4]/best (progressive, no ffmpeg)
+|  outtmpl '%(title)s [%(id)s].%(ext)s'
+|  thumbnail .jpg alongside the file
+v
+App host  <--  explicit broadcasts RESULT_STARTED / RESULT_COMPLETED / RESULT_FAILED
+```
+
+File delivery modes:
+
+- **direct**: the folder indicated by the host is accessible ("All files" permission granted to this app): yt-dlp writes directly there and the host receives the filenames;
+- **handoff** (automatic fallback): folder is not writable -> yt-dlp writes to `data/com.musicvault.app/files/handoff/` (internal storage) and the file is delivered to the host as a `content://` URI (FileProvider + `grantUriPermission`); the host then imports it into its own vault folder.

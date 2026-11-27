@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- File pronti per la consegna (handoff) verso l'app host -->
+    <files-path name="handoff" path="handoff/" />
+    <!-- Cache di lavoro (file .part, lavori diretti temporanei) -->
+    <cache-path name="work" path="work/" />
+</paths>
