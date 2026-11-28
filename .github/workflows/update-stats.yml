@@ -58,23 +58,27 @@ jobs:
         run: |
           REPO="repos/${GITHUB_REPOSITORY}"
 
-          STARS=$(gh api "$REPO" --jq '.stargazers_count')
-          FORKS=$(gh api "$REPO" --jq '.forks_count')
+          STARS=$(gh api "$REPO" --jq '.stargazers_count' 2>/dev/null || echo 0)
+          FORKS=$(gh api "$REPO" --jq '.forks_count' 2>/dev/null || echo 0)
 
-          # Bootstrap dello storico alla prima esecuzione
+          # Bootstrap dello storico
           if [ ! -f history.json ]; then
             echo "[]" > history.json
-            echo "📄 history.json assente: creato come []"
           fi
 
-          # Ultima release (n/a se il repo non ne ha ancora una: la prima
-          # run su un repo nuovo non deve fallire)
-          LATEST_VERSION=$(gh api "$REPO/releases/latest" --jq '.tag_name' 2>/dev/null || echo "")
-          if [ -n "$LATEST_VERSION" ]; then
-            LATEST_DOWNLOADS=$(gh api "$REPO/releases/latest" --jq '[.assets[].download_count] | add // 0')
-          else
+          # Verifica se esistono release
+          RELEASE_COUNT=$(gh api "$REPO/releases" --jq 'length' 2>/dev/null || echo 0)
+
+          if [ "$RELEASE_COUNT" -eq 0 ]; then
             LATEST_VERSION="n/a"
             LATEST_DOWNLOADS=0
+            TOTAL_DOWNLOADS=0
+          else
+            LATEST_VERSION=$(gh api "$REPO/releases/latest" --jq '.tag_name' 2>/dev/null || echo "n/a")
+            LATEST_DOWNLOADS=$(gh api "$REPO/releases/latest" --jq '[.assets[].download_count] | add // 0' 2>/dev/null || echo 0)
+            TOTAL_DOWNLOADS=$(gh api --paginate "$REPO/releases" \
+              --jq '.[].assets[]?.download_count // 0' 2>/dev/null \
+              | jq -s 'add // 0' 2>/dev/null || echo 0)
           fi
 
           # Totale: somma su TUTTE le release, di TUTTE le pagine
