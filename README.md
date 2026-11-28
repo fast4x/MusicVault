@@ -7,7 +7,7 @@
 
 Android app plugin for the MusicVault protocol (v1): it receives information to save in the vault from the host app and executes it using yt-dlp (Python runtime via Chaquopy), using the `MusicVault.py` script.
 
-Why this app exists: the host app does not embed the Python/yt-dlp runtime (lighter APK, all ABIs supported, engine updatable independently from the player). Communication happens via the protocol described in `PROTOCOL.md`.
+Why this app exists: the host app does not embed the Python/yt-dlp runtime (lighter APK, all ABIs supported, engine updatable independently from the player). Communication happens via the protocol described in [`PROTOCOL.md`](./PROTOCOL.md).
 
 ## How it works
 
