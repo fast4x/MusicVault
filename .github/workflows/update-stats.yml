@@ -25,6 +25,22 @@
 #    non ha ancora release la card esce con "n/a" invece di fallire (prima
 #    run pulita anche su un repo appena creato).
 #
+# CORREZIONI (il workflow prima non veniva nemmeno eseguito):
+#  - il primo step dichiarava "run: REPO=..." SENZA il blocco "|": YAML
+#    invalido, GitHub rifiutava il file con "Invalid workflow file" prima
+#    di eseguire qualsiasi job. Ora: "run: |";
+#  - il totale dei download veniva calcolato due volte (chiamata paginate
+#    duplicata): ora una sola chiamata;
+#  - format_number riscritto con awk al posto di bc (awk e' sempre presente,
+#    arrotonda e non produce ".5M" senza lo zero prima del punto);
+#  - bug SVG nel grafico: il poligono dell'area concatenava points[0] con
+#    l'ordinata della base producendo triple tipo "x,y,120" (SVG invalido,
+#    area invisibile); ora la base usa le coordinate x e y separate;
+#  - checkout agganciato al branch della release (target_commitish): con il
+#    trigger "release published" actions/checkout si trova in HEAD detached
+#    sul tag e il commit di git-auto-commit non riuscirebbe a fare push
+#    (per gli eventi non-push la README dell'azione richiede il ref esplicito).
+#
 # I tre file generati (history.json, download-card.svg, chart.svg) vivono
 # nella root del repo e sono referenziati dal README.
 # ==============================================================================
@@ -51,11 +67,16 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+        with:
+          # Con il trigger "release published" il checkout avviene sul tag
+          # (HEAD detached): per poter committare e fare push serve il branch.
+          ref: ${{ github.event.release.target_commitish || github.ref }}
 
       - name: Fetch Data and Update History
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: REPO="repos/${GITHUB_REPOSITORY}"
+        run: |
+          REPO="repos/${GITHUB_REPOSITORY}"
 
           STARS=$(gh api "$REPO" --jq '.stargazers_count' 2>/dev/null || echo 0)
           FORKS=$(gh api "$REPO" --jq '.forks_count' 2>/dev/null || echo 0)
@@ -71,36 +92,34 @@ jobs:
           if [ "$RELEASE_COUNT" -eq 0 ]; then
             LATEST_VERSION="n/a"
             LATEST_DOWNLOADS=0
-            TOTAL_DOWNLOADS=0
           else
             LATEST_VERSION=$(gh api "$REPO/releases/latest" --jq '.tag_name' 2>/dev/null || echo "n/a")
             LATEST_DOWNLOADS=$(gh api "$REPO/releases/latest" --jq '[.assets[].download_count] | add // 0' 2>/dev/null || echo 0)
-            TOTAL_DOWNLOADS=$(gh api --paginate "$REPO/releases" \
-              --jq '.[].assets[]?.download_count // 0' 2>/dev/null \
-              | jq -s 'add // 0' 2>/dev/null || echo 0)
           fi
 
           # Totale: somma su TUTTE le release, di TUTTE le pagine
+          # (una sola chiamata paginate: prima veniva eseguita due volte)
           TOTAL_DOWNLOADS=$(gh api --paginate "$REPO/releases" \
-              --jq '.[].assets[]?.download_count // 0' \
-              | jq -s 'add // 0')
+            --jq '.[].assets[]?.download_count // 0' 2>/dev/null \
+            | jq -s 'add // 0' 2>/dev/null || echo 0)
 
           # Formatta numeri per la Card
           format_number() {
-            local num=$1
-            if [ "$num" -ge 1000000 ]; then echo "$(echo "scale=1; $num/1000000" | bc)M";
-            elif [ "$num" -ge 1000 ]; then echo "$(echo "scale=1; $num/1000" | bc)k";
-            else echo "$num";
-            fi
+            awk -v n="$1" 'BEGIN {
+              if (n >= 1000000) printf "%.1fM", n / 1000000;
+              else if (n >= 1000) printf "%.1fk", n / 1000;
+              else printf "%d", n;
+            }'
           }
 
-          TOTAL_FMT=$(format_number $TOTAL_DOWNLOADS)
-          LATEST_FMT=$(format_number $LATEST_DOWNLOADS)
-          STARS_FMT=$(format_number $STARS)
-          FORKS_FMT=$(format_number $FORKS)
+          TOTAL_FMT=$(format_number "$TOTAL_DOWNLOADS")
+          LATEST_FMT=$(format_number "$LATEST_DOWNLOADS")
+          STARS_FMT=$(format_number "$STARS")
+          FORKS_FMT=$(format_number "$FORKS")
 
           LAST_SAVED=$(jq '.[-1].downloads // 0' history.json)
 
+          # Un record viene aggiunto solo se il totale e' cresciuto
           if [ "$TOTAL_DOWNLOADS" -gt "$LAST_SAVED" ]; then
             TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M")
             jq --arg time "$TIMESTAMP" --argjson dl "$TOTAL_DOWNLOADS" \
@@ -110,7 +129,7 @@ jobs:
             echo "UPDATE_NEEDED=false" >> "$GITHUB_ENV"
           fi
 
-          # 5. Genera la Card principale (sempre aggiornata per sicurezza)
+          # Genera la Card principale (sempre aggiornata per sicurezza)
           cat > download-card.svg << EOF
           <svg width="600" height="120" viewBox="0 0 600 120" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -202,6 +221,12 @@ jobs:
                   y = padding + chart_h - ((d['downloads'] - min_v) / range_v) * chart_h
                   points.append(f"{x:.1f},{y:.1f}")
 
+              # FIX: la base del poligono deve usare le coordinate x e y
+              # SEPARATE: prima points[0] veniva concatenato all'ordinata
+              # della base ("x,y,120" -> tripla, poligono invalido).
+              first_x = points[0].split(',')[0]
+              last_x, last_y = points[-1].split(',')
+
               svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">
                 <defs>
                   <filter id="shadow2" x="-2%" y="-2%" width="104%" height="108%">
@@ -214,9 +239,9 @@ jobs:
                 </defs>
                 <rect width="{width}" height="{height}" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
                 <text x="20" y="24" fill="#2b3137" font-family="{FONT}" font-size="14" font-weight="600">{HEADER} (Actual: {fmt(values[-1])})</text>
-                <polygon fill="url(#fillGrad)" points="{points[0]},{height - padding} {' '.join(points)} {points[-1]},{height - padding}" />
+                <polygon fill="url(#fillGrad)" points="{first_x},{height - padding} {' '.join(points)} {last_x},{height - padding}" />
                 <polyline fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="{' '.join(points)}" />
-                <circle cx="{points[-1].split(',')[0]}" cy="{points[-1].split(',')[1]}" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
+                <circle cx="{last_x}" cy="{last_y}" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
               </svg>'''
 
           with open('chart.svg', 'w') as f:
