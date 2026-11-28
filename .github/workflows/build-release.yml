@@ -170,6 +170,11 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Python 3.13 (Chaquopy build interpreter)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
       - name: Verifica gradlew nel repo
         shell: bash
         run: |
