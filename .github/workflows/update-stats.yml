@@ -55,8 +55,7 @@ jobs:
       - name: Fetch Data and Update History
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          REPO="repos/${GITHUB_REPOSITORY}"
+        run: REPO="repos/${GITHUB_REPOSITORY}"
 
           STARS=$(gh api "$REPO" --jq '.stargazers_count' 2>/dev/null || echo 0)
           FORKS=$(gh api "$REPO" --jq '.forks_count' 2>/dev/null || echo 0)
@@ -141,63 +140,84 @@ jobs:
           EOF
 
       - name: Generate History Chart
-        if: env.UPDATE_NEEDED == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Creiamo lo script Python per disegnare il grafico
           cat > plot_chart.py << 'PYEOF'
           import json
 
           with open('history.json', 'r') as f:
               data = json.load(f)
 
-          if not data:
-              exit()
-
           width, height, padding = 600, 150, 30
           chart_w = width - 2 * padding
           chart_h = height - 2 * padding
 
-          values = [d['downloads'] for d in data]
-          min_v, max_v = min(values), max(values)
-          if min_v == max_v: max_v += 1
-          range_v = max_v - min_v
-
-          points = []
-          for i, d in enumerate(data):
-              x = padding + (i / (len(data) - 1)) * chart_w if len(data) > 1 else padding
-              y = padding + chart_h - ((d['downloads'] - min_v) / range_v) * chart_h
-              points.append(f"{x:.1f},{y:.1f}")
-
-          # Formatta il numero finale per il titolo
           def fmt(n):
               if n >= 1000000: return f"{n/1000000:.1f}M"
               if n >= 1000: return f"{n/1000:.1f}k"
               return str(n)
 
-          svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <filter id="shadow2" x="-2%" y="-2%" width="104%" height="108%">
-                <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1" />
-              </filter>
-              <linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#1B5E20" stop-opacity="0.3"/>
-                <stop offset="100%" stop-color="#1B5E20" stop-opacity="0.02"/>
-              </linearGradient>
-            </defs>
-            <rect width="{width}" height="{height}" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
-            <text x="20" y="24" fill="#2b3137" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600">📈 MusicVault Download Growth (Actual: {fmt(values[-1])})</text>
+          FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+          HEADER = '📈 MusicVault Download Growth'
 
-            <!-- Area sotto la linea -->
-            <polygon fill="url(#fillGrad)" points="{points[0]},{height - padding} {' '.join(points)} {points[-1]},{height - padding}" />
+          # ---- Caso 1: nessun dato ancora (repo nuovo / nessun download) ----
+          if not data:
+              svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <filter id="shadow2" x="-2%" y="-2%" width="104%" height="108%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1" />
+                  </filter>
+                </defs>
+                <rect width="{width}" height="{height}" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
+                <text x="20" y="24" fill="#2b3137" font-family="{FONT}" font-size="14" font-weight="600">{HEADER}</text>
+                <text x="{width//2}" y="{height//2 + 10}" text-anchor="middle" fill="#586069" font-family="{FONT}" font-size="12">No data yet — statistics will appear after the first download</text>
+              </svg>'''
 
-            <!-- Linea principale -->
-            <polyline fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="{' '.join(points)}" />
+          # ---- Caso 2: un solo punto (primo download registrato) ----
+          elif len(data) == 1:
+              v = data[0]['downloads']
+              y = padding + chart_h // 2
+              svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <filter id="shadow2" x="-2%" y="-2%" width="104%" height="108%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1" />
+                  </filter>
+                </defs>
+                <rect width="{width}" height="{height}" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
+                <text x="20" y="24" fill="#2b3137" font-family="{FONT}" font-size="14" font-weight="600">{HEADER} (Actual: {fmt(v)})</text>
+                <line x1="{padding}" y1="{y}" x2="{width - padding}" y2="{y}" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" />
+                <circle cx="{width // 2}" cy="{y}" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
+                <text x="{width // 2}" y="{y - 12}" text-anchor="middle" fill="#1B5E20" font-family="{FONT}" font-size="12" font-weight="700">{fmt(v)}</text>
+              </svg>'''
 
-            <!-- Punto finale luminoso -->
-            <circle cx="{points[-1].split(',')[0]}" cy="{points[-1].split(',')[1]}" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
-          </svg>'''
+          # ---- Caso 3: due o più punti → grafico vero e proprio ----
+          else:
+              values = [d['downloads'] for d in data]
+              min_v, max_v = min(values), max(values)
+              if min_v == max_v: max_v += 1
+              range_v = max_v - min_v
+
+              points = []
+              for i, d in enumerate(data):
+                  x = padding + (i / (len(data) - 1)) * chart_w
+                  y = padding + chart_h - ((d['downloads'] - min_v) / range_v) * chart_h
+                  points.append(f"{x:.1f},{y:.1f}")
+
+              svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <filter id="shadow2" x="-2%" y="-2%" width="104%" height="108%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1" />
+                  </filter>
+                  <linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1B5E20" stop-opacity="0.3"/>
+                    <stop offset="100%" stop-color="#1B5E20" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <rect width="{width}" height="{height}" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
+                <text x="20" y="24" fill="#2b3137" font-family="{FONT}" font-size="14" font-weight="600">{HEADER} (Actual: {fmt(values[-1])})</text>
+                <polygon fill="url(#fillGrad)" points="{points[0]},{height - padding} {' '.join(points)} {points[-1]},{height - padding}" />
+                <polyline fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="{' '.join(points)}" />
+                <circle cx="{points[-1].split(',')[0]}" cy="{points[-1].split(',')[1]}" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
+              </svg>'''
 
           with open('chart.svg', 'w') as f:
               f.write(svg)
