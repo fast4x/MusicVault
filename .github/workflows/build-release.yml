@@ -8,7 +8,11 @@
 # build integra Chaquopy, che scarica il runtime Android di Python 3.13 e
 # installa yt-dlp via pip: serve rete e serve ANCHE un Python 3.13 nella
 # macchina di build, perche' Chaquopy esegue pip anche sul build host con la
-# STESSA versione major.minor -> step "Set up Python 3.13" nel job build-apk).
+# STESSA versione major.minor -> step "Set up Python 3.13" nel job build-apk,
+# piu' un REHEARSAL della fase pip (il comando esatto che Chaquopy eseguira')
+# PRIMA della build: cosi' un problema di ambiente/indici pip si vede in
+# secondi con l'errore reale, non a meta' build).
+#
 #
 #   ANDROID : APK release FIRMATO (task :app:assembleRelease)
 #   RELEASE : una sola GitHub Release sul tag con l'APK rinominato + changelog
@@ -37,6 +41,17 @@
 # CANARINI (filosofia della proforma: mai fallimenti in silenzio):
 #  - "Verifica gradlew": errore esplicito se mancano gli script wrapper
 #    (il zip dei sorgenti contiene jar+properties ma non gli script gradlew);
+#  - "Verifica Python di build": errore esplicito se python3.13 manca o non
+#    e' 3.13, se pip non e' importabile, o se la creazione del build-venv di
+#    Chaquopy ('python -m venv --without-pip') fallisce sul runner;
+#  - "Rehearsal fase pip di Chaquopy": esegue SUBITO lo stesso comando pip
+#    che Chaquopy eseguira' per yt-dlp (stessi flag, stesse --platform
+#    android_*, stessi indici, letti da pip_install.py nel jar del plugin):
+#    l'errore reale appare in secondi invece che a meta' build, e la cache
+#    HTTP di pip resta precaricata per la build vera;
+#  - "Build Release APK": con retry automatico (2 tentativi) perche' la fase
+#    pip dipende da due indici di rete: un problema transitorio non deve
+#    uccidere l'intera run;
 #  - "Verifica APK firmato": fallisce se non esce nessun APK, se esce un
 #    *-unsigned.apk, e verifica la firma reale con apksigner (--print-certs);
 #  - il job release verifica l'asset atteso PRIMA di creare la release ed
@@ -147,8 +162,12 @@ jobs:
   # 2) ANDROID: APK release FIRMATO (stessa tecnica di firma della proforma)
   #    Nota MusicVault: Chaquopy scarica il runtime Android di Python 3.13 e
   #    installa yt-dlp via pip durante la build, ma pip gira ANCHE sulla
-  #    macchina di build: serve Python 3.13 nel PATH (i runner ubuntu-latest
-  #    hanno solo Python 3.12) -> step setup-python qui sotto.
+  #    macchina di build: serve un Python 3.13 per buildPython. L'ordine di
+  #    ricerca di Chaquopy 17.2.0 nel PATH e' python3.13 -> python3 -> python
+  #    (verificato nel jar del plugin, FindPythonCommandTask) e l'immagine
+  #    del runner NON garantisce un 3.13 (ubuntu-latest cambia versione nel
+  #    tempo) -> step setup-python esplicito qui sotto, canarino di verifica
+  #    e rehearsal della fase pip PRIMA di Gradle (vedi CANARINI in testa).
   # ===========================================================================
   build-apk:
     needs: validate
@@ -178,10 +197,12 @@ jobs:
       # SULLA MACCHINA DI BUILD: la doc richiede che la versione major.minor
       # di quell'interpreter combaci con python.version ("3.13" in
       # app/build.gradle.kts; la micro e' indifferente). L'ordine di ricerca
-      # nel PATH e' python3.13 -> python3 -> python, ma i runner
-      # ubuntu-latest hanno python3 = 3.12: senza questo step Chaquopy non
-      # trova un 3.13 e la build fallisce. NB: in locale vale lo stesso
-      # requisito (vedi README, sezione Build).
+      # nel PATH e' python3.13 -> python3 -> python (verificato nel jar
+      # Chaquopy 17.2.0, classe FindPythonCommandTask); l'immagine del runner
+      # non garantisce quale python3 ci sia, quindi non ci si affida:
+      # setup-python 3.13 mette python3.13 in testa al PATH per TUTTI gli
+      # step successivi, incluso il processo Gradle. NB: in locale vale lo
+      # stesso requisito (vedi README, sezione Build).
       - name: Set up Python 3.13 (buildPython di Chaquopy)
         uses: actions/setup-python@v6
         with:
@@ -189,7 +210,11 @@ jobs:
 
       # Canarino (filosofia proforma: mai fallimenti in silenzio): se la
       # versione non combaciasse, il vero errore arriverebbe a meta' build
-      # dentro Chaquopy; qui si esce subito con un ::error:: chiaro
+      # dentro Chaquopy; qui si esce subito con un ::error:: chiaro.
+      # Update post-fallimento yt-dlp: oltre alla versione si verifica che
+      # pip sia importabile e che l'ESATTO comando con cui Chaquopy crea il
+      # build-venv ('python -m venv --without-pip') funzioni sul runner, e si
+      # stampa QUALCHE interprete verra' usato (per diagnosi a colpo d'occhio).
       - name: Verifica Python di build (major.minor = 3.13)
         run: |
           command -v python3.13 >/dev/null 2>&1 || {
@@ -202,7 +227,27 @@ jobs:
             exit 1
           fi
           python3.13 --version
+          echo "Interprete che Chaquopy usara' come buildPython: $(python3.13 -c 'import sys; print(sys.executable)')"
           python3.13 -m pip --version
+          # Cintura e bretelle: anche se il PATH del processo Gradle dovesse
+          # differire da quello di questo step, python3.13 resta risolvibile
+          # (Chaquopy cerca buildPython sul PATH: python3.13 -> python3 -> python)
+          sudo ln -sf "$(command -v python3.13)" /usr/local/bin/python3.13 || true
+          # Smoke test del build-venv di Chaquopy (TaskBuilder.BuildPackagesTask:
+          #   "<buildPython> -m venv --without-pip <dir>"). Se l'interprete di
+          # setup-python fosse rotto (venv/ensurepip mancanti), qui si vede
+          # SUBITO invece che a meta' build.
+          BP_SMOKE="${RUNNER_TEMP}/chaquopy-bp-venv-smoke"
+          rm -rf "$BP_SMOKE"
+          if ! python3.13 -m venv --without-pip "$BP_SMOKE"; then
+            echo "::error::'python3.13 -m venv --without-pip' fallito: Chaquopy non riuscira' a creare il build-venv (TaskBuilder.BuildPackagesTask). Verificare l'installazione Python del runner."
+            exit 1
+          fi
+          test -x "$BP_SMOKE/bin/python" || {
+            echo "::error::build-venv smoke test: interprete non prodotto"
+            exit 1
+          }
+          rm -rf "$BP_SMOKE"
           # Canarino di rete: Chaquopy esegue pip con questi DUE indici
           # (pypi.org + il repository wheel Android di Chaquopy, cablato in
           # pip_install.py come --extra-index-url). Se uno dei due non e'
@@ -216,6 +261,55 @@ jobs:
             fi
             echo "OK: ${url} -> HTTP ${code}"
           done
+
+      # =====================================================================
+      # REHEARSAL della fase pip di Chaquopy: IL PUNTO ESATTO in cui la build
+      # CI falliva. Riproduce 1:1 la chiamata che Chaquopy 17.2.0 esegue per
+      # yt-dlp (letta da com/chaquo/python/pip_install.py nel jar del plugin:
+      #   pip install --disable-pip-version-check --only-binary :all:
+      #     --no-compile --target <dir> --platform android_<minSdk>_<abi>
+      #     --extra-index-url https://chaquo.com/pypi-13.1 <reqs>
+      # con minSdk=24 e le ABI dichiarate in app/build.gradle.kts).
+      # Perche' e' utile:
+      #  - se il problema e' ambientale (indici pip irraggiungibili, rete,
+      #    release yt-dlp appena pubblicata senza wheel valido), fallisce QUI
+      #    in ~30 secondi mostrando l'errore pip REALE, non a meta' build;
+      #  - scaldando la cache HTTP di pip (~/.cache/pip, la STESSA usata dal
+      #    pip bundlato di Chaquopy), la build vera diventa piu' rapida e piu'
+      #    robusta (wheel gia' scaricato);
+      #  - il pip del rehearsal e' quello dell'interprete di build: i flag e
+      #    gli indici sono identici a quelli del pip bundlato di Chaquopy.
+      # =====================================================================
+      - name: Rehearsal fase pip di Chaquopy (yt-dlp)
+        env:
+          PIP_CONFIG_FILE: /dev/null  # come fa pip_install.py
+        run: |
+          PR="${RUNNER_TEMP}/chaquopy-preflight"
+          rm -rf "$PR"
+          mkdir -p "$PR"
+          for abi in arm64-v8a x86_64; do
+            plat="android_24_$(echo "$abi" | sed 's/[-.]/_/g')"   # minSdk 24
+            echo "=== Rehearsal ABI ${abi} (platform ${plat}) ==="
+            if ! python3.13 -m pip install \
+                 --disable-pip-version-check \
+                 --isolated \
+                 --only-binary :all: \
+                 --no-compile \
+                 --target "$PR/target-$abi" \
+                 --platform "$plat" \
+                 --extra-index-url "https://chaquo.com/pypi-13.1" \
+                 "yt-dlp" ; then
+              echo "::error::rehearsal pip FALLITO per ${abi}: e' lo stesso comando che Chaquopy eseguira' in build. Vedere l'output pip sopra e https://chaquo.com/chaquopy/doc/current/faq.html#faq-pip"
+              exit 1
+            fi
+            test -d "$PR/target-$abi/yt_dlp" || {
+              echo "::error::rehearsal: yt_dlp assente in target-${abi} nonostante pip OK"
+              exit 1
+            }
+            echo "OK: yt-dlp installato per ${plat}"
+          done
+          echo "Rehearsal completato: cache pip precaricata per la build vera"
+          rm -rf "$PR"
 
       - name: Verifica gradlew nel repo
         shell: bash
@@ -249,7 +343,29 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_STORE_FILE: ${{ runner.temp }}/keystore/MusicVaultKeystore.jks
         run: |
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          # Update post-fallimento yt-dlp: RETRY su ':app:assembleRelease'.
+          # La fase pip di Chaquopy dipende da due indici di rete (pypi.org +
+          # chaquo.com/pypi-13.1): un problema transitorio (5xx, timeout,
+          # rate-limit) non deve uccidere l'intera run. Gradle e' incrementale:
+          # il secondo tentativo riparte da dove il primo si e' fermato.
+          attempts=2
+          ok=""
+          for i in $(seq 1 "$attempts"); do
+            echo "Build Release APK - tentativo ${i}/${attempts}"
+            if ./gradlew :app:assembleRelease --no-daemon --stacktrace; then
+              ok=1
+              echo "Build riuscita al tentativo ${i}"
+              break
+            fi
+            if [ "$i" -lt "$attempts" ]; then
+              echo "Tentativo ${i} fallito: riprovo tra 15s (i fallimenti pip di Chaquopy sono spesso transitori)"
+              sleep 15
+            fi
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::':app:assembleRelease' fallita dopo ${attempts} tentativi. Se nel log compare 'pip returned exit status' la causa e' la fase pip di Chaquopy: vedere https://chaquo.com/chaquopy/doc/current/faq.html#faq-pip (il rehearsal sopra mostra l'esatto comando pip e il suo esito)"
+            exit 1
+          fi
 
       # TECNICA DI FIRMA (3/3): pulizia anche a build fallita (if: always())
       - name: Clean up sensitive files
