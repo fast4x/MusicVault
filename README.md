@@ -1,5 +1,10 @@
 # MusicVault
 
+<div align="center">
+  <img src="download-card.svg" alt="MusicVault Project Stats" width="600">
+  <img src="chart.svg" alt="MusicVault Download Growth" width="600">
+</div>
+
 Android app plugin for the MusicVault protocol (v1): it receives information to save in the vault from the host app and executes it using yt-dlp (Python runtime via Chaquopy), using the `MusicVault.py` script.
 
 Why this app exists: the host app does not embed the Python/yt-dlp runtime (lighter APK, all ABIs supported, engine updatable independently from the player). Communication happens via the protocol described in `PROTOCOL.md`.
