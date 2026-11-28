@@ -5,8 +5,10 @@
 # quella di RiPlay): STESSA TECNICA DI FIRMA, stessi canarini, stessa
 # meccanica di release. Adattato alla struttura di MusicVault (singolo modulo
 # Android ":app", nessun product flavor, nessun target desktop; in piu' la
-# build integra Chaquopy, che scarica il runtime Python 3.13 e installa
-# yt-dlp via pip: richiede solo rete, nessuno step aggiuntivo in CI).
+# build integra Chaquopy, che scarica il runtime Android di Python 3.13 e
+# installa yt-dlp via pip: serve rete e serve ANCHE un Python 3.13 nella
+# macchina di build, perche' Chaquopy esegue pip anche sul build host con la
+# STESSA versione major.minor -> step "Set up Python 3.13" nel job build-apk).
 #
 #   ANDROID : APK release FIRMATO (task :app:assembleRelease)
 #   RELEASE : una sola GitHub Release sul tag con l'APK rinominato + changelog
@@ -143,8 +145,10 @@ jobs:
 
   # ===========================================================================
   # 2) ANDROID: APK release FIRMATO (stessa tecnica di firma della proforma)
-  #    Nota MusicVault: Chaquopy scarica il runtime Python 3.13 e installa
-  #    yt-dlp via pip durante la build (serve solo rete, come in locale).
+  #    Nota MusicVault: Chaquopy scarica il runtime Android di Python 3.13 e
+  #    installa yt-dlp via pip durante la build, ma pip gira ANCHE sulla
+  #    macchina di build: serve Python 3.13 nel PATH (i runner ubuntu-latest
+  #    hanno solo Python 3.12) -> step setup-python qui sotto.
   # ===========================================================================
   build-apk:
     needs: validate
@@ -170,10 +174,35 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Set up Python 3.13 (Chaquopy build interpreter)
-        uses: actions/setup-python@v5
+      # Chaquopy risolve i requirements pip (yt-dlp) eseguendo Python anche
+      # SULLA MACCHINA DI BUILD: la doc richiede che la versione major.minor
+      # di quell'interpreter combaci con python.version ("3.13" in
+      # app/build.gradle.kts; la micro e' indifferente). L'ordine di ricerca
+      # nel PATH e' python3.13 -> python3 -> python, ma i runner
+      # ubuntu-latest hanno python3 = 3.12: senza questo step Chaquopy non
+      # trova un 3.13 e la build fallisce. NB: in locale vale lo stesso
+      # requisito (vedi README, sezione Build).
+      - name: Set up Python 3.13 (buildPython di Chaquopy)
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+
+      # Canarino (filosofia proforma: mai fallimenti in silenzio): se la
+      # versione non combaciasse, il vero errore arriverebbe a meta' build
+      # dentro Chaquopy; qui si esce subito con un ::error:: chiaro
+      - name: Verifica Python di build (major.minor = 3.13)
+        run: |
+          command -v python3.13 >/dev/null 2>&1 || {
+            echo "::error::python3.13 assente dal PATH dopo setup-python"
+            exit 1
+          }
+          PYV=$(python3.13 -c 'import sys; print("%d.%d" % (sys.version_info[0], sys.version_info[1]))')
+          if [ "$PYV" != "3.13" ]; then
+            echo "::error::Python di build = $PYV, ma Chaquopy richiede 3.13 (major.minor identico a python.version in app/build.gradle.kts)"
+            exit 1
+          fi
+          python3.13 --version
+          python3.13 -m pip --version
 
       - name: Verifica gradlew nel repo
         shell: bash
