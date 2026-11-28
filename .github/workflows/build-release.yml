@@ -203,6 +203,19 @@ jobs:
           fi
           python3.13 --version
           python3.13 -m pip --version
+          # Canarino di rete: Chaquopy esegue pip con questi DUE indici
+          # (pypi.org + il repository wheel Android di Chaquopy, cablato in
+          # pip_install.py come --extra-index-url). Se uno dei due non e'
+          # raggiungibile dal runner, il task installReleasePythonRequirements
+          # fallirebbe a meta' build con un messaggio meno chiaro.
+          for url in "https://pypi.org/simple/" "https://chaquo.com/pypi-13.1/"; do
+            code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)
+            if [ "$code" != "200" ]; then
+              echo "::error::indice pip ${url} irraggiungibile dal runner (HTTP ${code:-000}): la fase pip di Chaquopy fallirebbe. Riprovare o verificare lo stato di chaquo.com."
+              exit 1
+            fi
+            echo "OK: ${url} -> HTTP ${code}"
+          done
 
       - name: Verifica gradlew nel repo
         shell: bash
