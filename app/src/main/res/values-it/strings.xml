@@ -4,45 +4,48 @@
 
     <string name="app_name">MusicVault</string>
     <string name="main_title">MusicVault</string>
-    <string name="main_subtitle">App plugin del protocollo MusicVault (v1): riceve le richieste dall\'app host e le esegue con yt-dlp.</string>
+    <string name="main_subtitle">Salva musica e video da qualsiasi app host compatibile.</string>
 
     <string name="status_header">Stato</string>
     <string name="button_check">Verifica runtime</string>
-    <string name="button_storage">Concedi accesso a tutti i file</string>
     <string name="log_header">Eventi</string>
     <string name="log_empty">Nessun evento registrato.</string>
-    <string name="protocol_header">Protocollo</string>
-    <string name="protocol_text">L\'app host avvia l\'esecuzione con un servizio in primo piano sull\'azione "com.musicvault.action.ENQUEUE" e riceve gli esiti via broadcast. La configurazione (formato Audio/Video) vive in questa app. La specifica completa è nel file PROTOCOL.md del progetto.</string>
 
     <!-- Impostazione locale del formato -->
     <string name="format_header">Formato</string>
     <string name="format_audio">Audio</string>
     <string name="format_video">Video</string>
+    <string name="format_audio_hint">Solo audio - file più leggero</string>
+    <string name="format_video_hint">Video MP4 - file più pesante</string>
+
+    <!-- Come funziona -->
+    <string name="how_it_works_header">Come funziona</string>
+    <string name="how_it_works_step1">Richiedi un salvataggio da qualsiasi app host compatibile.</string>
+    <string name="how_it_works_step2">MusicVault lo salva e consegna il file al programma host.</string>
+    <string name="how_it_works_step3">Il programma host conserva la sua copia; il plugin elimina il file temporaneo.</string>
+
+    <!-- Log eventi -->
+    <string name="log_clear">Pulisci</string>
 
     <!-- Schermata di stato -->
     <string name="status_python">Runtime Python: %1$s</string>
     <string name="status_ytdlp">yt-dlp: %1$s</string>
-    <string name="status_format">Formato: %1$s</string>
     <string name="status_abis">Architetture supportate: %1$s</string>
-    <string name="status_all_files">Accesso a tutti i file: %1$s</string>
-    <string name="status_granted">CONCESSO</string>
-    <string name="status_missing">MANCANTE</string>
     <string name="status_engine">Motore: %1$s</string>
     <string name="status_not_installed">non installato</string>
-    <string name="status_handoff_hint_1">Senza \'Tutti i file\' il plugin lavora in modalità handoff</string>
-    <string name="status_handoff_hint_2">(consegna del file all\'app host via FileProvider).</string>
-    <string name="toast_no_permissions_screen">Schermata permessi non disponibile</string>
 
     <!-- Eventi locali (log) -->
     <string name="local_event_started">App avviata (protocollo MusicVault v%1$d)</string>
     <string name="local_event_format">Formato impostato: %1$s</string>
-    <string name="local_event_queued">In coda: %1$s</string>
-    <string name="local_event_cancelled">Annullato: %1$s</string>
-    <string name="local_event_failed">Errore: %1$s</string>
-    <string name="local_event_completed">Completato: %1$s</string>
+    <string name="local_event_queued">Salvataggio in coda: %1$s</string>
+    <string name="local_event_cancelled">Salvataggio annullato: %1$s</string>
+    <string name="local_event_failed">Salvataggio non riuscito: %1$s</string>
+    <string name="local_event_completed">Salvato: %1$s</string>
+    <string name="local_event_saving">Salvataggio in corso di %1$s</string>
+    <string name="local_event_interrupted_song">Salvataggio interrotto: %1$s</string>
 
     <!-- Notifiche -->
     <string name="notification_channel_name">MusicVault</string>
     <string name="notification_title">MusicVault</string>
-    <string name="notification_text_prefix">Elaborazione in corso: </string>
+    <string name="notification_text_prefix">Salvataggio in corso: </string>
 </resources>

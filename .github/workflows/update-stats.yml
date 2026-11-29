@@ -1,7 +1,7 @@
 # =============================================================================
 # update-stats.yml - WORKFLOW di statistiche download MusicVault
 #
-# Basato sul workflow metrics.yml di RiPlay ("Update Project Stats and
+# Basato sul workflow metrics.yml originale ("Update Project Stats and
 # Chart"): STESSA meccanica, adattata a MusicVault.
 #
 #   - dati via API GitHub (gh api): stelle, fork, download ultima release e
@@ -16,9 +16,9 @@
 # Trigger:
 #  - release "published"          -> aggiornamento immediato alla pubblicazione
 #  - workflow_dispatch (manuale)
-#  - cron ogni 2 ore (come RiPlay)
+#  - cron ogni 2 ore (come il workflow originale)
 #
-# Differenze volute rispetto a RiPlay:
+# Differenze volute rispetto al workflow originale:
 #  - REPO non e' hardcodato: si usa $GITHUB_REPOSITORY, il workflow funziona
 #    in qualsiasi fork/repo senza modifiche;
 #  - bootstrap: se history.json non esiste viene creato come [] e se il repo

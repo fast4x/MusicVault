@@ -16,6 +16,18 @@ object VaultProtocol {
     const val PROTOCOL_VERSION = 1
     const val MIN_PROTOCOL_VERSION = 1
 
+    // request_id: UUID generato dall'host, restituito identico in OGNI esito.
+    // Gli host moderni lo usano come token di correlazione/anticheat:
+    // gli esiti con un request_id non più pendente vengono scartati. Il plugin
+    // deve quindi:
+    //  - echoarlo in RESULT_STARTED/PROGRESS/COMPLETED/FAILED;
+    //  - inviare RESULT_FAILED anche quando rifiuta una richiesta (altrimenti
+    //    l'host resta in stato QUEUED).
+    //
+    // delivery: gli host attuali inviano SEMPRE "handoff" (file consegnato via
+    // FileProvider e importato dall'host). "direct" resta supportato come
+    // compatibilità legacy e degrada a handoff se la cartella non è scrivibile.
+
     // App host -> plugin
     const val ACTION_ENQUEUE = "com.musicvault.action.ENQUEUE"
     const val ACTION_CANCEL  = "com.musicvault.action.CANCEL"
@@ -53,8 +65,4 @@ object VaultProtocol {
     const val EXTRA_FILE_PATH = "file_path"
     const val EXTRA_ERROR_MESSAGE = "error_message"
     const val EXTRA_PROGRESS = "progress"
-
-    /** Azione locale (stesso processo) per aggiornare la UI di questa app. */
-    const val ACTION_LOCAL_EVENT = "com.musicvault.action.LOCAL_EVENT"
-    const val EXTRA_LOCAL_EVENT_TEXT = "local_event_text"
 }

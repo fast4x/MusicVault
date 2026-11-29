@@ -29,5 +29,7 @@ App host  <--  explicit broadcasts RESULT_STARTED / RESULT_COMPLETED / RESULT_FA
 
 File delivery modes:
 
-- **direct**: the folder indicated by the host is accessible ("All files" permission granted to this app): yt-dlp writes directly there and the host receives the filenames;
-- **handoff** (automatic fallback): folder is not writable -> yt-dlp writes to `data/com.musicvault.app/files/handoff/` (internal storage) and the file is delivered to the host as a `content://` URI (FileProvider + `grantUriPermission`); the host then imports it into its own vault folder.
+- **handoff (default with current hosts)**: yt-dlp writes to `data/com.musicvault.app/files/handoff/` (internal storage) and the file is delivered to the host as a `content://` URI (FileProvider + `grantUriPermission`); the host imports it into its own vault folder. The plugin then keeps the file only as a temporary handoff copy and prunes it (1 hour) on the next service start/job; the host owns the imported copy.
+- **direct (legacy, no longer requested by the app)**: only if the destination folder indicated by the host is already writable (e.g. "All files" granted manually in system settings) yt-dlp writes directly there and the host receives the filenames. Without that permission the plugin degrades automatically to handoff, which is contract-compliant: hosts must always be able to import via `file_uri`.
+
+The app **no longer asks for the "All files" permission**: the host stores its own copy, so handoff is the normal path. Requests rejected by the plugin (invalid protocol/URL, missing fields) are answered with `RESULT_FAILED` using the received `request_id`, and jobs interrupted by a process kill are reconciled as `FAILED` on the next service start, so the host never remains stuck in `QUEUED`.

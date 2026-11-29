@@ -34,8 +34,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.musicvault.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 3
+        versionName = "0.0.3"
 
         // Allineamento ABI: Python 3.13 (Chaquopy) e' 64-bit only.
         ndk {

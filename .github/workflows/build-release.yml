@@ -1,8 +1,8 @@
 # =============================================================================
 # build-release.yml - WORKFLOW di build/rilascio MusicVault
 #
-# Basato sulla proforma build-release.yml di RiTune (che a sua volta porta
-# quella di RiPlay): STESSA TECNICA DI FIRMA, stessi canarini, stessa
+# Basato sulla proforma build-release.yml di RiTune (derivata dal template di
+# build dei progetti host): STESSA TECNICA DI FIRMA, stessi canarini, stessa
 # meccanica di release. Adattato alla struttura di MusicVault (singolo modulo
 # Android ":app", nessun product flavor, nessun target desktop; in piu' la
 # build integra Chaquopy, che scarica il runtime Android di Python 3.13 e
@@ -548,8 +548,8 @@ jobs:
             echo "## 🎵 MusicVault ${CURRENT_TAG} - Released ${RELEASE_DATE}"
             echo ""
             echo "App plugin del protocollo MusicVault (v1): motore yt-dlp esterno"
-            echo "(runtime Python via Chaquopy). Richiede l'app host che implementi"
-            echo "il protocollo (es. RiPlay)."
+            echo "(runtime Python via Chaquopy). Richiede un'app host che implementi"
+            echo "il protocollo (qualsiasi app host compatibile)."
             echo ""
             # avviso ben visibile sulle pre-release
             if [ "$IS_PRERELEASE" = "true" ]; then
