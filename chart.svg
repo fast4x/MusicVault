@@ -9,8 +9,8 @@
         </linearGradient>
       </defs>
       <rect width="600" height="150" rx="12" fill="#ffffff" filter="url(#shadow2)" stroke="#e1e4e8" stroke-width="1"/>
-      <text x="20" y="24" fill="#2b3137" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600">📈 MusicVault Download Growth (Actual: 69)</text>
-      <polygon fill="url(#fillGrad)" points="30.0,120 30.0,120.0 97.5,104.1 165.0,90.9 232.5,71.0 300.0,61.8 367.5,53.8 435.0,41.9 502.5,39.3 570.0,30.0 570.0,120" />
-      <polyline fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="30.0,120.0 97.5,104.1 165.0,90.9 232.5,71.0 300.0,61.8 367.5,53.8 435.0,41.9 502.5,39.3 570.0,30.0" />
+      <text x="20" y="24" fill="#2b3137" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600">📈 MusicVault Download Growth (Actual: 84)</text>
+      <polygon fill="url(#fillGrad)" points="30.0,120 30.0,120.0 90.0,107.0 150.0,96.1 210.0,79.9 270.0,72.3 330.0,65.8 390.0,56.0 450.0,53.9 510.0,46.3 570.0,30.0 570.0,120" />
+      <polyline fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="30.0,120.0 90.0,107.0 150.0,96.1 210.0,79.9 270.0,72.3 330.0,65.8 390.0,56.0 450.0,53.9 510.0,46.3 570.0,30.0" />
       <circle cx="570.0" cy="30.0" r="4" fill="#ffffff" stroke="#1B5E20" stroke-width="2.5" />
     </svg>
