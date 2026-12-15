@@ -100,6 +100,25 @@ object PythonEngine {
                 return EngineResult.Failure("L'elaborazione non ha prodotto un file valido")
             }
 
+            // Formato video senza MP4 progressivo: lo script restituisce due
+            // tracce separate (video MP4/H.264 + audio M4A/AAC) da unire con
+            // MediaMuxer, senza ffmpeg. I pezzi sono temporanei e vanno
+            // rimossi in ogni caso.
+            val mergeVideo = result.callAttr("get", "merge_video")?.toString().orEmpty()
+            val mergeAudio = result.callAttr("get", "merge_audio")?.toString().orEmpty()
+            if (mergeVideo.isNotBlank() && mergeAudio.isNotBlank()) {
+                val videoPart = java.io.File(mergeVideo)
+                val audioPart = java.io.File(mergeAudio)
+                val finalFile = java.io.File(path.ifBlank { fileName })
+                val merged = finalFile.parentFile != null &&
+                    Mp4Remuxer.mux(videoPart, audioPart, finalFile)
+                runCatching { videoPart.delete() }
+                runCatching { audioPart.delete() }
+                if (!merged) {
+                    return EngineResult.Failure("Unione audio/video non riuscita")
+                }
+            }
+
             EngineResult.Success(
                 filePath = path,
                 fileName = fileName,

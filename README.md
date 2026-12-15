@@ -20,7 +20,7 @@ VaultService (this app, "dataSync" foreground)
 v
 PythonEngine -> Chaquopy -> MusicVault.py -> yt-dlp
 |  format: local setting of this app (Audio/Video)
-|  audio: bestaudio/best   video: best[ext=mp4]/best (progressive, no ffmpeg)
+|  audio: bestaudio/best   video: best[ext=mp4]/best (or separate video+audio remuxed with MediaMuxer, no ffmpeg)
 |  outtmpl '%(title)s [%(id)s].%(ext)s'
 |  thumbnail .jpg alongside the file
 v

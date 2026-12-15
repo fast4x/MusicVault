@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -379,7 +380,12 @@ class VaultService : Service() {
                     putExtra(VaultProtocol.EXTRA_SONG_ID, job.songId)
                     putExtra(VaultProtocol.EXTRA_ERROR_MESSAGE, result.message)
                 }
-                notifyLocal(getString(R.string.local_event_failed, job.title.ifBlank { job.songId }))
+                notifyLocal(
+                    getString(
+                        R.string.local_event_failed,
+                        "${job.title.ifBlank { job.songId }}: ${result.message}"
+                    )
+                )
                 finishJob(job)
             }
 
@@ -482,7 +488,12 @@ class VaultService : Service() {
                     putExtra(VaultProtocol.EXTRA_SONG_ID, job.songId)
                     putExtra(VaultProtocol.EXTRA_ERROR_MESSAGE, message)
                 }
-                notifyLocal(getString(R.string.local_event_failed, job.title.ifBlank { job.songId }))
+                notifyLocal(
+                    getString(
+                        R.string.local_event_failed,
+                        "${job.title.ifBlank { job.songId }}: $message"
+                    )
+                )
                 return false
             }
             grantRead(fileUri, job.callbackPackage)
@@ -493,7 +504,11 @@ class VaultService : Service() {
         // senza URI (l'host lo memorizzerebbe senza file corrispondente).
         val thumbnailName = if (!direct && thumbUri == null) "" else result.thumbnailFileName
 
-        sendResult(job.callbackPackage, VaultProtocol.ACTION_RESULT_COMPLETED) {
+        sendResult(
+            callbackPackage = job.callbackPackage,
+            action = VaultProtocol.ACTION_RESULT_COMPLETED,
+            grantUris = if (direct) emptyList() else listOfNotNull(fileUri, thumbUri)
+        ) {
             putExtra(VaultProtocol.EXTRA_PROTOCOL_VERSION, VaultProtocol.PROTOCOL_VERSION)
             putExtra(VaultProtocol.EXTRA_REQUEST_ID, job.requestId)
             putExtra(VaultProtocol.EXTRA_SONG_ID, job.songId)
@@ -536,11 +551,22 @@ class VaultService : Service() {
     private inline fun sendResult(
         callbackPackage: String,
         action: String,
+        grantUris: List<android.net.Uri> = emptyList(),
         buildExtras: Intent.() -> Unit
     ) {
         val intent = Intent(action).apply {
             setPackage(callbackPackage)
             buildExtras()
+            if (grantUris.isNotEmpty()) {
+                // Handoff: allega gli URI al broadcast con il flag di lettura
+                // temporanea. Il sistema concede l'accesso al receiver dell'host
+                // gia' al dispatch, senza dipendere solo da grantUriPermission()
+                // (che su Android 11+ e' un no-op se l'host non e' visibile).
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val clip = ClipData.newUri(contentResolver, "handoff", grantUris.first())
+                grantUris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                clipData = clip
+            }
         }
         try {
             sendBroadcast(intent)

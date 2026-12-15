@@ -2,6 +2,26 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Package visibility (Android 11+): l'host risponde con un receiver
+         esportato che dichiara queste action. Senza questa dichiarazione il
+         plugin non "vede" il package dell'host e grantUriPermission() per gli
+         URI di handoff diventa un no-op silenzioso: l'host non riesce ad
+         aprire i file content:// del FileProvider. -->
+    <queries>
+        <intent>
+            <action android:name="com.musicvault.action.RESULT_STARTED" />
+        </intent>
+        <intent>
+            <action android:name="com.musicvault.action.RESULT_PROGRESS" />
+        </intent>
+        <intent>
+            <action android:name="com.musicvault.action.RESULT_COMPLETED" />
+        </intent>
+        <intent>
+            <action android:name="com.musicvault.action.RESULT_FAILED" />
+        </intent>
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
