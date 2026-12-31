@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "musicvault",
+  "name": "Music Vault",
+  "author": "fast4x",
+  "author_url": "https://github.com/fast4x",
+  "description": "Keeps a personal copy of tracks and thumbnails in a local vault. The yt-dlp engine runs inside the plugin.",
+  "protocol": "musicvault",
+  "protocolVersion": 1,
+  "version": "0.0.4",
+  "versionCode": 4,
+  "repo_url": "https://github.com/fast4x/MusicVault",
+  "script": "musicvault_desktop.py",
+  "engine": "../app/src/main/python/MusicVault.py"
+}

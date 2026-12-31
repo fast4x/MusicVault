@@ -413,11 +413,55 @@ jobs:
           retention-days: 1
 
   # ===========================================================================
+  # 2b) DESKTOP: pacchetto ZIP del plugin sidecar (protocollo v1 NDJSON)
+  #     Riproducibile byte-per-byte: lo SHA-256 pubblicato qui e' lo stesso
+  #     pinnato in RiPlay docs/plugins/musicvault/plugin.json (blocco desktop).
+  # ===========================================================================
+  build-desktop:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch latest commits
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Build MusicVault desktop plugin ZIP
+        env:
+          CURRENT_TAG: ${{ needs.validate.outputs.version }}
+        run: |
+          VERSION="${CURRENT_TAG#v}"
+          python3 desktop/package_release.py \
+            --version "$VERSION" \
+            --output "dist/MusicVault-desktop-${VERSION}.zip"
+          sha256sum "dist/MusicVault-desktop-${VERSION}.zip"
+          test -s "dist/MusicVault-desktop-${VERSION}.zip"
+
+      - name: Upload desktop plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-zip
+          path: dist/MusicVault-desktop-*.zip
+          retention-days: 1
+
+  # ===========================================================================
   # 3) RELEASE: raccoglie l'artifact, rinomina, verifica e pubblica UNA
   #    GitHub Release sul tag con changelog (meccanica della proforma)
   # ===========================================================================
   release:
-    needs: [validate, build-apk]
+    needs: [validate, build-apk, build-desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -457,6 +501,13 @@ jobs:
             done
           }
           rename_artifact apk-release apk "MusicVault-${CURRENT_TAG}-Android"
+
+          # Desktop plugin ZIP: nome canonico MusicVault-desktop-<version>.zip
+          # (stesso pattern degli URL nel catalogo RiPlay, senza la 'v').
+          DESKTOP_ZIP=$(find desktop-zip -type f -name '*.zip' 2>/dev/null | head -1)
+          if [ -n "$DESKTOP_ZIP" ]; then
+            cp "$DESKTOP_ZIP" "MusicVault-desktop-${CURRENT_TAG#v}.zip"
+          fi
 
           echo "📂 Dopo rinomina:"
           find . -maxdepth 1 -type f | sort
@@ -499,6 +550,7 @@ jobs:
             fi
           }
           check "MusicVault-${CURRENT_TAG}-Android*.apk" "APK Android (firmato)"
+          check "MusicVault-desktop-${CURRENT_TAG#v}.zip" "Plugin desktop (ZIP)"
           echo "Asset attesi mancanti: ${missing}"
           if [ "$missing" -gt 0 ]; then
             echo "::error::asset attesi mancanti in release-assets — la release NON verra' creata incompleta. Vedi l'inventario sopra."
@@ -565,6 +617,9 @@ jobs:
             echo "**Android**"
             echo "- **APK** (signed release build: MusicVault-${CURRENT_TAG}-Android.apk)"
             echo "- **Permanent link to the latest APK** (same file as above, URL never changes): [MusicVault.apk](https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/MusicVault.apk)"
+            echo ""
+            echo "**Desktop (RiPlay desktop plugin)**"
+            echo "- **Plugin ZIP** (sidecar NDJSON, richiede Python 3 + yt-dlp; ffmpeg per il merge video): MusicVault-desktop-${CURRENT_TAG#v}.zip"
             echo ""
             echo "### ✨ Build Information"
             echo "- **Build Date**: ${RELEASE_DATE}"
