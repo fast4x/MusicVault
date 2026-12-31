@@ -2,11 +2,11 @@
 """Build the reproducible MusicVault desktop plugin ZIP.
 
 The archive contains ``plugin.json``, the NDJSON sidecar, its configuration
-and ``MusicVault.py`` at the ZIP root, ready for RiPlay desktop's
+and ``MusicVault.py`` at the ZIP root, ready for a desktop host application's
 "Install from ZIP" / plugin catalog.
 
 The ZIP is byte-for-byte reproducible (fixed timestamps, fixed entry order,
-fixed permissions) so its SHA-256 can be pinned in the RiPlay plugin catalog
+fixed permissions) so its SHA-256 can be pinned in a host plugin catalog
 manifest ``plugin.json`` and verified by the release workflow.
 
 Usage:

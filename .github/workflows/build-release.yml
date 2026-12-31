@@ -415,7 +415,8 @@ jobs:
   # ===========================================================================
   # 2b) DESKTOP: pacchetto ZIP del plugin sidecar (protocollo v1 NDJSON)
   #     Riproducibile byte-per-byte: lo SHA-256 pubblicato qui e' lo stesso
-  #     pinnato in RiPlay docs/plugins/musicvault/plugin.json (blocco desktop).
+  #     che puo' essere fissato nel manifesto del catalogo plugin dell'app host
+  #     (blocco desktop).
   # ===========================================================================
   build-desktop:
     needs: validate
@@ -503,7 +504,8 @@ jobs:
           rename_artifact apk-release apk "MusicVault-${CURRENT_TAG}-Android"
 
           # Desktop plugin ZIP: nome canonico MusicVault-desktop-<version>.zip
-          # (stesso pattern degli URL nel catalogo RiPlay, senza la 'v').
+          # (stesso pattern degli URL usato dal catalogo plugin dell'app host,
+          # senza la 'v').
           DESKTOP_ZIP=$(find desktop-zip -type f -name '*.zip' 2>/dev/null | head -1)
           if [ -n "$DESKTOP_ZIP" ]; then
             cp "$DESKTOP_ZIP" "MusicVault-desktop-${CURRENT_TAG#v}.zip"
@@ -618,7 +620,7 @@ jobs:
             echo "- **APK** (signed release build: MusicVault-${CURRENT_TAG}-Android.apk)"
             echo "- **Permanent link to the latest APK** (same file as above, URL never changes): [MusicVault.apk](https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/MusicVault.apk)"
             echo ""
-            echo "**Desktop (RiPlay desktop plugin)**"
+            echo "**Desktop (MusicVault desktop plugin)**"
             echo "- **Plugin ZIP** (sidecar NDJSON, richiede Python 3 + yt-dlp; ffmpeg per il merge video): MusicVault-desktop-${CURRENT_TAG#v}.zip"
             echo ""
             echo "### ✨ Build Information"
