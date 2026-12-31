@@ -582,10 +582,10 @@ jobs:
             echo "⚠️  No previous tag found - showing all commits"
             # GITHUB_REPOSITORY e' una env di default; || true evita fallimento
             # se grep filtra tutte le righe
-            git log --pretty=format:"- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" --reverse | head -20 > /tmp/changelog.txt || true
+            git log --invert-grep --grep='^Update stats and chart$' --pretty=format:"- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" --reverse | head -20 > /tmp/changelog.txt || true
           else
             echo "📋 Changes between $PREVIOUS_TAG and $CURRENT_TAG"
-            git log "${PREVIOUS_TAG}..HEAD" --pretty=format:"- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" > /tmp/changelog.txt || true
+            git log "${PREVIOUS_TAG}..HEAD" --invert-grep --grep='^Update stats and chart$' --pretty=format:"- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" > /tmp/changelog.txt || true
           fi
 
           echo "" >> /tmp/changelog.txt
